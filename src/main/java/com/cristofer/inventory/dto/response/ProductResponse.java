@@ -36,4 +36,9 @@ public class ProductResponse {
     @Schema(description = "Timestamp when the product was last updated", example = "2026-10-29T14:20:10")
     private LocalDateTime updatedAt;
 
+    @Schema(description = "Relative URL or path to the product image (null if no image has been uploaded)",
+            example = "/api/products/images/f47ac10b-58cc-4372-a567-0e02b2c3d479.png",
+            nullable = true)
+    private String imageUrl;
+
 }

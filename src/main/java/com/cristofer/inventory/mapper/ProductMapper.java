@@ -38,6 +38,7 @@ public class ProductMapper {
         response.setStock(product.getStock());
         response.setCreatedAt(product.getCreatedAt());
         response.setUpdatedAt(product.getUpdatedAt());
+        response.setImageUrl(product.getImageUrl());
 
         response.setCategory(categoryMapper.toResponse(product.getCategory()));
 
