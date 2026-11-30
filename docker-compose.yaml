@@ -26,9 +26,13 @@ services:
       JWT_SECRET: universo_backend_firma_super_segura_jwt_2026_cristofer
       JWT_EXPIRATION: 86400000
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      FILE_UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads_data:/app/uploads
     depends_on:
       - db
     restart: unless-stopped
 
 volumes:
   postgres_data:
+  uploads_data:

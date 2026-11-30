@@ -8,6 +8,7 @@ import com.cristofer.inventory.exception.ResourceNotFoundException;
 import com.cristofer.inventory.mapper.ProductMapper;
 import com.cristofer.inventory.repository.CategoryRepository;
 import com.cristofer.inventory.repository.ProductRepository;
+import com.cristofer.inventory.service.FileStorageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,6 +19,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -26,20 +28,23 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-@ExtendWith(MockitoExtension.class) // Habilita Mockito en esta clase
+@ExtendWith(MockitoExtension.class) // Enables Mockito annotations for this test class
 class ProductServiceImplTest {
 
     @Mock
-    private ProductRepository productRepository; // Simulacro de la BD
+    private ProductRepository productRepository; // Database repository mock
 
     @Mock
-    private ProductMapper productMapper; // Simulacro del Mapper
+    private ProductMapper productMapper; // Mapper mock
 
     @Mock
-    private CategoryRepository categoryRepository; // Simulacro de las categorías
+    private CategoryRepository categoryRepository; // Category repository mock
+
+    @Mock
+    private FileStorageService fileStorageService; // File storage service mock
 
     @InjectMocks
-    private ProductServiceImpl productService; // La clase REAL que estamos probando
+    private ProductServiceImpl productService; // The real service under test
 
     private ProductRequest request;
     private Product product;
@@ -47,20 +52,19 @@ class ProductServiceImplTest {
 
     @BeforeEach
     void setUp() {
-
-        // Crea una categoría de prueba
+        // Initialize test category
         category = new Category();
         category.setId(1L);
         category.setName("Peripherals");
 
-        // Asigna el categoryId al request
+        // Initialize test product request
         request = new ProductRequest();
         request.setName("Mechanical Keyboard");
         request.setPrice(new BigDecimal("89.99"));
         request.setStock(25);
         request.setCategoryId(1L);
 
-        // Asigna la categoría a la entidad de prueba
+        // Initialize test product entity
         product = new Product();
         product.setId(1L);
         product.setName("Mechanical Keyboard");
@@ -71,7 +75,7 @@ class ProductServiceImplTest {
 
     @Test
     void findById_ShouldReturnProductResponse_WhenProductExists() {
-        // 1. ARRANGE (Preparar los datos)
+        // 1. ARRANGE
         Long productId = 1L;
         Product mockProduct = new Product();
         mockProduct.setId(productId);
@@ -85,19 +89,16 @@ class ProductServiceImplTest {
         mockResponse.setPrice(new BigDecimal("50.00"));
         mockResponse.setStock(10);
 
-        // Comportamiento esperado de los mocks
         when(productRepository.findById(productId)).thenReturn(Optional.of(mockProduct));
         when(productMapper.toResponse(mockProduct)).thenReturn(mockResponse);
 
-        // 2. ACT (Ejecutar el método)
+        // 2. ACT
         ProductResponse result = productService.findById(productId);
 
-        // 3. ASSERT (Verificar resultados)
-        assertNotNull(result); // El resultado no debe ser nulo
-        assertEquals("Gaming Mouse", result.getName()); // El nombre debe coincidir
-        assertEquals(new BigDecimal("50.00"), result.getPrice()); // El precio debe coincidir
-
-        // Verifica que el repositorio realmente fue llamado exactamente 1 vez
+        // 3. ASSERT
+        assertNotNull(result);
+        assertEquals("Gaming Mouse", result.getName());
+        assertEquals(new BigDecimal("50.00"), result.getPrice());
         verify(productRepository, times(1)).findById(productId);
     }
 
@@ -105,31 +106,23 @@ class ProductServiceImplTest {
     void findById_ShouldThrowResourceNotFoundException_WhenProductDoesNotExist() {
         // 1. ARRANGE
         Long nonExistentId = 99L;
-
-        // Simulamos que el repositorio no encuentra nada
         when(productRepository.findById(nonExistentId)).thenReturn(Optional.empty());
 
         // 2 & 3. ACT & ASSERT
-        // Usamos assertThrows para verificar que el método lance la excepción correcta
-        assertThrows(ResourceNotFoundException.class, () -> {
-            productService.findById(nonExistentId);
-        });
+        assertThrows(ResourceNotFoundException.class, () -> productService.findById(nonExistentId));
 
-        // Verificamos que el repositorio fue consultado 1 vez
         verify(productRepository, times(1)).findById(nonExistentId);
-
-        // Verificamos que el mapper NUNCA fue llamado (porque falló antes)
         verify(productMapper, never()).toResponse(any());
     }
 
     @Test
     void create_ShouldReturnProductResponse_WhenNameIsUnique() {
         // 1. ARRANGE
-        ProductRequest request = new ProductRequest();
-        request.setName("Mechanical Keyboard");
-        request.setPrice(new BigDecimal("120.00"));
-        request.setStock(15);
-        request.setCategoryId(1L); // <-- SOLUCIÓN 1: Faltaba el categoryId
+        ProductRequest createRequest = new ProductRequest();
+        createRequest.setName("Mechanical Keyboard");
+        createRequest.setPrice(new BigDecimal("120.00"));
+        createRequest.setStock(15);
+        createRequest.setCategoryId(1L);
 
         Product productEntity = new Product();
         productEntity.setName("Mechanical Keyboard");
@@ -141,21 +134,20 @@ class ProductServiceImplTest {
         savedProduct.setName("Mechanical Keyboard");
         savedProduct.setPrice(new BigDecimal("120.00"));
         savedProduct.setStock(15);
-        savedProduct.setCategory(category); // <-- Asignamos la categoría del setUp()
+        savedProduct.setCategory(category);
 
         ProductResponse expectedResponse = new ProductResponse();
         expectedResponse.setId(2L);
         expectedResponse.setName("Mechanical Keyboard");
 
-        when(productRepository.existsByName(request.getName())).thenReturn(false);
-        // SOLUCIÓN 2 (Punto C): Enseñarle al mock a buscar la categoría
-        when(categoryRepository.findById(request.getCategoryId())).thenReturn(Optional.of(category));
-        when(productMapper.toEntity(request)).thenReturn(productEntity);
+        when(productRepository.existsByName(createRequest.getName())).thenReturn(false);
+        when(categoryRepository.findById(createRequest.getCategoryId())).thenReturn(Optional.of(category));
+        when(productMapper.toEntity(createRequest)).thenReturn(productEntity);
         when(productRepository.save(productEntity)).thenReturn(savedProduct);
         when(productMapper.toResponse(savedProduct)).thenReturn(expectedResponse);
 
         // 2. ACT
-        ProductResponse result = productService.create(request);
+        ProductResponse result = productService.create(createRequest);
 
         // 3. ASSERT
         assertNotNull(result);
@@ -166,12 +158,13 @@ class ProductServiceImplTest {
 
     @Test
     void update_ShouldReturnProductResponse_WhenDataIsValid() {
+        // 1. ARRANGE
         Long productId = 1L;
-        ProductRequest request = new ProductRequest();
-        request.setName("New Keyboard");
-        request.setPrice(new BigDecimal("150.00"));
-        request.setStock(20);
-        request.setCategoryId(1L); // <-- SOLUCIÓN 1: Faltaba el categoryId
+        ProductRequest updateRequest = new ProductRequest();
+        updateRequest.setName("New Keyboard");
+        updateRequest.setPrice(new BigDecimal("150.00"));
+        updateRequest.setStock(20);
+        updateRequest.setCategoryId(1L);
 
         Product existingProduct = new Product();
         existingProduct.setId(productId);
@@ -187,50 +180,141 @@ class ProductServiceImplTest {
         expectedResponse.setName("New Keyboard");
 
         when(productRepository.findById(productId)).thenReturn(Optional.of(existingProduct));
-        when(productRepository.existsByName(request.getName())).thenReturn(false);
-        // SOLUCIÓN 2 (Punto C): Enseñarle al mock a buscar la categoría
-        when(categoryRepository.findById(request.getCategoryId())).thenReturn(Optional.of(category));
+        when(productRepository.existsByName(updateRequest.getName())).thenReturn(false);
+        when(categoryRepository.findById(updateRequest.getCategoryId())).thenReturn(Optional.of(category));
         when(productRepository.save(existingProduct)).thenReturn(updatedProduct);
         when(productMapper.toResponse(updatedProduct)).thenReturn(expectedResponse);
 
-        ProductResponse result = productService.update(productId, request);
+        // 2. ACT
+        ProductResponse result = productService.update(productId, updateRequest);
 
+        // 3. ASSERT
         assertNotNull(result);
         assertEquals("New Keyboard", result.getName());
         verify(categoryRepository, times(1)).findById(1L);
     }
 
     @Test
-    void delete_ShouldDeleteProduct_WhenProductExists() {
+    void delete_ShouldDeleteProductAndAssociatedImage_WhenProductExists() {
+        // 1. ARRANGE
         Long productId = 1L;
+        product.setImageUrl("/api/products/images/old-image.png");
 
-        // SOLUCIÓN 3: Actualizar los mocks a la nueva lógica del servicio (existsById y deleteById)
-        when(productRepository.existsById(productId)).thenReturn(true);
-        doNothing().when(productRepository).deleteById(productId);
+        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        doNothing().when(fileStorageService).deleteFile("old-image.png");
+        doNothing().when(productRepository).delete(product);
 
+        // 2. ACT
         productService.delete(productId);
 
-        verify(productRepository, times(1)).existsById(productId);
-        verify(productRepository, times(1)).deleteById(productId);
+        // 3. ASSERT
+        verify(productRepository, times(1)).findById(productId);
+        verify(fileStorageService, times(1)).deleteFile("old-image.png");
+        verify(productRepository, times(1)).delete(product);
     }
 
     @Test
     void findAll_ShouldReturnPaginatedProducts_WhenNoNameFilterIsProvided() {
+        // 1. ARRANGE
         Pageable pageable = PageRequest.of(0, 10);
-        Product product = new Product();
+        Product mockProduct = new Product();
         ProductResponse response = new ProductResponse();
-
-        // Simulamos una página con 1 producto
-        Page<Product> productPage = new PageImpl<>(List.of(product));
+        Page<Product> productPage = new PageImpl<>(List.of(mockProduct));
 
         when(productRepository.findAll(pageable)).thenReturn(productPage);
-        when(productMapper.toResponse(product)).thenReturn(response);
+        when(productMapper.toResponse(mockProduct)).thenReturn(response);
 
-        // Pasamos null como filtro de nombre
+        // 2. ACT
         Page<ProductResponse> result = productService.findAll(null, pageable);
 
+        // 3. ASSERT
         assertNotNull(result);
         assertEquals(1, result.getTotalElements());
         verify(productRepository, times(1)).findAll(pageable);
+    }
+
+    @Test
+    void uploadImage_ShouldStoreImageAndUpdateProduct_WhenProductHasNoPreviousImage() {
+        // 1. ARRANGE
+        Long productId = 1L;
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "keyboard.png",
+                "image/png",
+                "fake-image-bytes".getBytes()
+        );
+
+        ProductResponse expectedResponse = new ProductResponse();
+        expectedResponse.setId(productId);
+        expectedResponse.setImageUrl("/api/products/images/new-uuid.png");
+
+        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(fileStorageService.storeFile(file)).thenReturn("new-uuid.png");
+        when(productRepository.save(product)).thenReturn(product);
+        when(productMapper.toResponse(product)).thenReturn(expectedResponse);
+
+        // 2. ACT
+        ProductResponse result = productService.uploadImage(productId, file);
+
+        // 3. ASSERT
+        assertNotNull(result);
+        assertEquals("/api/products/images/new-uuid.png", result.getImageUrl());
+        assertEquals("/api/products/images/new-uuid.png", product.getImageUrl());
+        verify(fileStorageService, times(1)).storeFile(file);
+        verify(fileStorageService, never()).deleteFile(any());
+        verify(productRepository, times(1)).save(product);
+    }
+
+    @Test
+    void uploadImage_ShouldDeleteOldImageAndStoreNewOne_WhenProductAlreadyHasImage() {
+        // 1. ARRANGE
+        Long productId = 1L;
+        product.setImageUrl("/api/products/images/old-uuid.png");
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "keyboard-v2.png",
+                "image/png",
+                "new-image-bytes".getBytes()
+        );
+
+        ProductResponse expectedResponse = new ProductResponse();
+        expectedResponse.setId(productId);
+        expectedResponse.setImageUrl("/api/products/images/new-uuid.png");
+
+        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(fileStorageService.storeFile(file)).thenReturn("new-uuid.png");
+        when(productRepository.save(product)).thenReturn(product);
+        when(productMapper.toResponse(product)).thenReturn(expectedResponse);
+
+        // 2. ACT
+        ProductResponse result = productService.uploadImage(productId, file);
+
+        // 3. ASSERT
+        assertNotNull(result);
+        assertEquals("/api/products/images/new-uuid.png", product.getImageUrl());
+        verify(fileStorageService, times(1)).storeFile(file);
+        verify(fileStorageService, times(1)).deleteFile("old-uuid.png");
+        verify(productRepository, times(1)).save(product);
+    }
+
+    @Test
+    void uploadImage_ShouldThrowResourceNotFoundException_WhenProductDoesNotExist() {
+        // 1. ARRANGE
+        Long nonExistentId = 99L;
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "keyboard.png",
+                "image/png",
+                "fake-image-bytes".getBytes()
+        );
+
+        when(productRepository.findById(nonExistentId)).thenReturn(Optional.empty());
+
+        // 2 & 3. ACT & ASSERT
+        assertThrows(ResourceNotFoundException.class, () -> productService.uploadImage(nonExistentId, file));
+
+        verify(fileStorageService, never()).storeFile(any());
+        verify(productRepository, never()).save(any());
     }
 }
