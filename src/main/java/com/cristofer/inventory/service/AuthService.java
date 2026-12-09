@@ -3,6 +3,7 @@ package com.cristofer.inventory.service;
 import com.cristofer.inventory.dto.response.AuthResponse;
 import com.cristofer.inventory.dto.request.LoginRequest;
 import com.cristofer.inventory.dto.request.RegisterRequest;
+import com.cristofer.inventory.exception.DuplicateResourceException;
 import com.cristofer.inventory.model.User;
 import com.cristofer.inventory.model.enums.Role;
 import com.cristofer.inventory.repository.UserRepository;
@@ -10,6 +11,7 @@ import com.cristofer.inventory.security.JwtService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -24,10 +26,10 @@ public class AuthService {
 
     public AuthResponse register(RegisterRequest request) {
         if (userRepository.existsByUsername(request.getUsername())) {
-            throw new IllegalArgumentException("Username is already taken");
+            throw new DuplicateResourceException("Username is already taken");
         }
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new IllegalArgumentException("Email is already registered");
+            throw new DuplicateResourceException("Email is already registered");
         }
 
         User user = User.builder()
