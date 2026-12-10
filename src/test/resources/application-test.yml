@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5433/inventory_test_db}
+    username: ${TEST_DB_USERNAME:postgres}
+    password: ${TEST_DB_PASSWORD:${DB_PASSWORD:postgres}}
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+
+jwt:
+  # Dedicated secret exclusively for integration tests
+  secret: test-jwt-secret-key-for-integration-tests-minimum-32-chars-2026
+  expiration: 3600000
+
+file:
+  # Isolated directory inside target/ so tests never touch real uploads
+  upload-dir: target/test-uploads
+
+app:
+  admin:
+    username: ${ADMIN_USERNAME:testadmin}
+    email: ${ADMIN_EMAIL:testadmin@inventory.com}
+    password: ${ADMIN_PASSWORD:TestAdmin123!}
