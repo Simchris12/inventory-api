@@ -27,6 +27,9 @@ services:
       JWT_EXPIRATION: 86400000
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       FILE_UPLOAD_DIR: /app/uploads
+      ADMIN_USERNAME: admin
+      ADMIN_EMAIL: admin@inventory.com
+      ADMIN_PASSWORD: admin123_change_me
     volumes:
       - uploads_data:/app/uploads
     depends_on:

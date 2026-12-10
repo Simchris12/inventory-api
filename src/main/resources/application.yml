@@ -2,10 +2,10 @@ server:
   forward-headers-strategy: framework
 
 spring:
-  serverlet:
+  servlet:
     multipart:
       max-file-size: 5MB
-      max-request-file-size: 5MB
+      max-request-size: 5MB
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5433/inventory_db}
     username: ${DB_USERNAME:postgres}
@@ -23,3 +23,9 @@ jwt:
 
 file:
   upload-dir: ${FILE_UPLOAD_DIR:uploads}
+
+app:
+  admin:
+    username: ${ADMIN_USERNAME}
+    email: ${ADMIN_EMAIL}
+    password: ${ADMIN_PASSWORD}

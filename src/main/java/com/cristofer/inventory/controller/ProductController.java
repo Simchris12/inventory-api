@@ -21,6 +21,7 @@ import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/products")
@@ -35,20 +36,26 @@ public class ProductController {
         this.fileStorageService = fileStorageService;
     }
 
+
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Create a new product", description = "Register a new product in the system. " +
             "The name of the product must be unique to proceed.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Product created successfully."),
             @ApiResponse(responseCode = "400", description = "Invalid input data. (Example: negative price.)"),
-            @ApiResponse(responseCode = "409", description = "Conflict: A product with the same name already exists.")
+            @ApiResponse(responseCode = "409", description = "Conflict: A product with the same name already exists."),
+            @ApiResponse(responseCode = "403", description = "Forbidden: Requires ADMIN role.")
     })
     public ResponseEntity<ProductResponse> create(@Valid @RequestBody ProductRequest request) {
         ProductResponse response = productService.create(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+
+
     @GetMapping
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     @Operation(summary = "Get all products (Paginated & Filtered)", description = "Retrieves a paginated and sorted " +
             "list of products. Optionally filters by partial product name (case-insensitive).")
     @ApiResponse(responseCode = "200", description = "Paginated product list successfully retrieved")
@@ -60,7 +67,9 @@ public class ProductController {
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
+
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     @Operation(summary = "Retrieve a product by ID", description = "Retrieves and returns the details of a specific " +
             "product using its unique identifier.")
     @ApiResponses(value = {
@@ -72,21 +81,26 @@ public class ProductController {
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
+
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Update a product", description = "Update the details of an existing product. The new name must" +
             " not match that of another product already registered.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Product updated successfully."),
             @ApiResponse(responseCode = "400", description = "Invalid input data."),
             @ApiResponse(responseCode = "404", description = "Product not found."),
-            @ApiResponse(responseCode = "409", description = "Conflict: Another product with that name already exists.")
+            @ApiResponse(responseCode = "409", description = "Conflict: Another product with that name already exists."),
+            @ApiResponse(responseCode = "403", description = "Forbidden: Requires ADMIN role.")
     })
     public ResponseEntity<ProductResponse> update(@PathVariable Long id, @Valid @RequestBody ProductRequest request) {
         ProductResponse response = productService.update(id, request);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
+
     @PostMapping(value = "/{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(
             summary = "Upload product image",
             description = "Uploads or replaces an image (JPEG, PNG, WEBP) for an existing product."
@@ -94,7 +108,8 @@ public class ProductController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Product image uploaded successfully."),
             @ApiResponse(responseCode = "400", description = "Invalid file type or empty file."),
-            @ApiResponse(responseCode = "404", description = "Product not found.")
+            @ApiResponse(responseCode = "404", description = "Product not found."),
+            @ApiResponse(responseCode = "403", description = "Forbidden: Requires ADMIN role.")
     })
     public ResponseEntity<ProductResponse> uploadProductImage(
             @PathVariable Long id,
@@ -121,12 +136,15 @@ public class ProductController {
                 .body(resource);
     }
 
+
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Delete a product", description = "Physically remove a product from the inventory using its" +
             " unique identifier.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Product successfully removed. (No content)."),
-            @ApiResponse(responseCode = "404", description = "Product not found.")
+            @ApiResponse(responseCode = "404", description = "Product not found."),
+            @ApiResponse(responseCode = "403", description = "Forbidden: Requires ADMIN role.")
     })
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         productService.delete(id);
